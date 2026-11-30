@@ -138,8 +138,19 @@ export const useGameStore = create<GameStore>()(
       },
 
       createNewProject: (project) => {
+        const now = new Date().toISOString();
         set({
-          currentProject: { ...project } as Project,
+          currentProject: {
+            ...project,
+            id: crypto.randomUUID(),
+            is_published: project.is_published ?? false,
+            is_template: project.is_template ?? false,
+            remixed_from_id: project.remixed_from_id ?? null,
+            play_count: 0,
+            like_count: 0,
+            created_at: now,
+            updated_at: now,
+          },
           isDirty: true,
           activeTab: 'art',
           remixSourceId: null,
@@ -430,6 +441,36 @@ export const useGameStore = create<GameStore>()(
         activeEntityId: state.activeEntityId,
         remixSourceId: state.remixSourceId,
       }),
+      // Older guest drafts were stored before they had a client-side id.
+      // Give those drafts a UUID so the playtest route can find them locally.
+      merge: (persistedState, currentState) => {
+        const persisted = persistedState as Partial<GameStore> | undefined;
+        const project = persisted?.currentProject;
+        if (!project) return { ...currentState, ...persisted };
+
+        const projectRecord = project as Project;
+        const projectId = projectRecord.id;
+        const hasValidId =
+          typeof projectId === 'string' &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId);
+        const now = new Date().toISOString();
+
+        return {
+          ...currentState,
+          ...persisted,
+          currentProject: {
+            ...projectRecord,
+            id: hasValidId ? projectId : crypto.randomUUID(),
+            is_published: projectRecord.is_published ?? false,
+            is_template: projectRecord.is_template ?? false,
+            remixed_from_id: projectRecord.remixed_from_id ?? null,
+            play_count: projectRecord.play_count ?? 0,
+            like_count: projectRecord.like_count ?? 0,
+            created_at: projectRecord.created_at ?? now,
+            updated_at: projectRecord.updated_at ?? now,
+          },
+        };
+      },
     }
   )
 );

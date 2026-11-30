@@ -138,7 +138,9 @@ export class PlaytestScene extends Phaser.Scene {
       this.tiles.length +
       this.bullets.length;
     return {
-      fps: Math.round(this.game.loop.actualFps),
+      // GameCanvas reports the manager ready as soon as it queues the first
+      // scene. Phaser may not have attached the scene systems yet.
+      fps: Math.round(this.game?.loop?.actualFps ?? 0),
       entities: entityCount,
     };
   }

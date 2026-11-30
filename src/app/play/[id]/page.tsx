@@ -75,7 +75,7 @@ export default function PlaytestArena() {
     });
 
     const storeProject = useGameStore.getState().currentProject;
-    if (storeProject && storeProject.id === projectId) {
+    if (storeProject && (storeProject.id === projectId || projectId === 'draft')) {
       apply(() => {
         setProject(storeProject);
         setGameStatus('playing');

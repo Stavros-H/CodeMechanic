@@ -7,16 +7,13 @@
  * - Initializes Phaser game instance
  * - Manages scene transitions
  * - Cleans up on unmount
- * - Integrates with Zustand store
  */
 
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useGameStore } from '@/store/useGameStore';
 import type { PhaserGameManager, GameSceneType } from '@/engine';
 import type { GameConfig } from '@/types';
-import { projectDataToGameConfig } from '@/lib/gameConfig';
 
 // ============================================================================
 // Types
@@ -52,8 +49,6 @@ export function GameCanvas({
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   
-  const { currentProject, isDirty } = useGameStore();
-
   useEffect(() => {
     latestPropsRef.current = { config, sceneData, onReady, onError };
   }, [config, sceneData, onReady, onError]);
@@ -109,29 +104,6 @@ export function GameCanvas({
       }
     };
   }, [sceneType]);
-
-  // Handle project changes: only restart when the changed project is the one
-  // this canvas is playing (covers studio edits while playtesting).
-  useEffect(() => {
-    if (!isInitialized || !currentProject) return;
-
-    const requestedId =
-      typeof sceneData?.projectId === 'string' ? sceneData.projectId : null;
-    if (requestedId && currentProject.id !== requestedId) return;
-
-    // Restart scene with new project data
-    const manager = managerRef.current;
-    if (!manager) return;
-    const game = manager.getGame();
-
-    if (game && !isDirty) {
-      // Reload scene with the adapted config
-      manager.startScene(sceneType, {
-        gameConfig: projectDataToGameConfig(currentProject.project_data),
-        ...latestPropsRef.current.sceneData,
-      });
-    }
-  }, [currentProject, isDirty, sceneType, isInitialized]);
 
   // Handle errors
   if (error) {

@@ -7,8 +7,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/store/useGameStore';
 import { useGuardedNavigation } from '@/hooks/useUnsavedChangesGuard';
+import { createDefaultProject } from '@/lib/defaultProject';
 
 // ----------------------------------------------------------------------------
 // Types
@@ -37,10 +39,12 @@ const STUDIO_TABS: StudioTab[] = [
 // ----------------------------------------------------------------------------
 
 export default function StudioChrome({ active }: StudioChromeProps) {
+  const router = useRouter();
   const currentProject = useGameStore((state) => state.currentProject);
   const isDirty = useGameStore((state) => state.isDirty);
   const isAuthenticated = useGameStore((state) => state.isAuthenticated);
   const setCurrentProject = useGameStore((state) => state.setCurrentProject);
+  const createNewProject = useGameStore((state) => state.createNewProject);
   const { navigateTo } = useGuardedNavigation();
   const [isSaving, setIsSaving] = useState(false);
 
@@ -66,6 +70,36 @@ export default function StudioChrome({ active }: StudioChromeProps) {
       );
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handlePlaytest = () => {
+    let project = useGameStore.getState().currentProject;
+    if (!project) {
+      createNewProject(createDefaultProject(null));
+      project = useGameStore.getState().currentProject;
+    } else if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        project.id
+      )
+    ) {
+      // Repair drafts already held in memory from before local UUIDs existed.
+      project = {
+        ...project,
+        id: crypto.randomUUID(),
+        is_published: project.is_published ?? false,
+        is_template: project.is_template ?? false,
+        remixed_from_id: project.remixed_from_id ?? null,
+        play_count: project.play_count ?? 0,
+        like_count: project.like_count ?? 0,
+        created_at: project.created_at ?? new Date().toISOString(),
+        updated_at: project.updated_at ?? new Date().toISOString(),
+      };
+      useGameStore.setState({ currentProject: project });
+    }
+    if (project?.id) {
+      // Playtesting must preserve an unsaved guest draft; it is not a discard.
+      router.push(`/play/${project.id}`);
     }
   };
 
@@ -104,9 +138,7 @@ export default function StudioChrome({ active }: StudioChromeProps) {
           )}
           <button
             className="btn btn-small btn-ghost"
-            onClick={() =>
-              navigateTo(`/play/${currentProject?.id ?? 'draft'}`)
-            }
+            onClick={handlePlaytest}
           >
             ▶ Playtest
           </button>

@@ -177,7 +177,14 @@ export function projectDataToGameConfig(projectData: ProjectData): GameConfig {
               },
             ENTITY_DISPLAY_SCALE
           )
-        : undefined,
+        : {
+            shape: 'rectangle',
+            width: tileSize * 2,
+            height: tileSize * 2,
+            allowGravity: true,
+            immovable: false,
+            collideWorldBounds: true,
+          },
     });
   }
 
@@ -203,6 +210,97 @@ export function projectDataToGameConfig(projectData: ProjectData): GameConfig {
     }
   }
 
+  // Keep every project testable before its creator has added the required
+  // gameplay pieces. Explicit spawns and placements always take precedence.
+  if (!entities.some((entity) => entity.role === 'player_1')) {
+    const spawnX = Math.min(2, gridWidth - 1);
+    // Keep the fallback body clear of the floor initially; spawning inside
+    // a solid tile can make Arcade Physics miss its first separation pass.
+    const spawnY = Math.max(0, gridHeight - 5);
+    entities.push({
+      role: 'player_1',
+      x: spawnX * tileSize + tileSize / 2,
+      y: spawnY * tileSize + tileSize / 2,
+      width: tileSize * 2,
+      height: tileSize * 2,
+      health: 100,
+      hitbox: {
+        shape: 'rectangle',
+        width: tileSize * 2,
+        height: tileSize * 2,
+        allowGravity: true,
+        immovable: false,
+        collideWorldBounds: true,
+      },
+    });
+  }
+
+  // If a level has no solid terrain yet, give the test character a floor.
+  if (!tiles.some((tile) => tile.solid)) {
+    const groundY = (gridHeight - 0.5) * tileSize;
+    for (let x = 0; x < gridWidth; x++) {
+      tiles.push({
+        role: 'tile',
+        x: x * tileSize + tileSize / 2,
+        y: groundY,
+        width: tileSize,
+        height: tileSize,
+        solid: true,
+        hitbox: {
+          shape: 'rectangle',
+          width: tileSize,
+          height: tileSize,
+          allowGravity: false,
+          immovable: true,
+          collideWorldBounds: false,
+        },
+      });
+    }
+  }
+
+  const configuredGoals = level.goal_positions ?? [];
+  for (const goal of configuredGoals) {
+    entities.push({
+      role: 'goal',
+      x: goal.x * tileSize + tileSize / 2,
+      y: goal.y * tileSize + tileSize / 2,
+      width: tileSize,
+      height: tileSize,
+      hitbox: {
+        shape: 'rectangle',
+        width: tileSize,
+        height: tileSize,
+        allowGravity: false,
+        immovable: true,
+        collideWorldBounds: false,
+      },
+    });
+  }
+
+  const winCondition = projectData.mechanics_config?.win_condition ?? 'ReachGoal';
+  if (
+    winCondition === 'ReachGoal' &&
+    !entities.some((entity) => entity.role === 'goal')
+  ) {
+    const goalX = Math.max(0, gridWidth - 3);
+    const goalY = Math.max(0, gridHeight - 3);
+    entities.push({
+      role: 'goal',
+      x: goalX * tileSize + tileSize / 2,
+      y: goalY * tileSize + tileSize / 2,
+      width: tileSize,
+      height: tileSize,
+      hitbox: {
+        shape: 'rectangle',
+        width: tileSize,
+        height: tileSize,
+        allowGravity: false,
+        immovable: true,
+        collideWorldBounds: false,
+      },
+    });
+  }
+
   const gravity =
     projectData.mechanics_config?.player_1_config?.gravity_y ?? 800;
 
@@ -211,7 +309,7 @@ export function projectDataToGameConfig(projectData: ProjectData): GameConfig {
     levelWidth: gridWidth * tileSize,
     levelHeight,
     gravity,
-    winCondition: projectData.mechanics_config?.win_condition ?? 'ReachGoal',
+    winCondition,
     tiles,
     entities,
     enemies,
