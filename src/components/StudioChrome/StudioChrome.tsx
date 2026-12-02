@@ -5,12 +5,13 @@
 // (Pixel & Hitbox Studio, Mechanics & AI Rules, Level & Wave Painter)
 // ============================================================================
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/store/useGameStore';
 import { useGuardedNavigation } from '@/hooks/useUnsavedChangesGuard';
 import { createDefaultProject } from '@/lib/defaultProject';
+import type { Project } from '@/schemas/projectSchemas';
 
 // ----------------------------------------------------------------------------
 // Types
@@ -44,9 +45,55 @@ export default function StudioChrome({ active }: StudioChromeProps) {
   const isDirty = useGameStore((state) => state.isDirty);
   const isAuthenticated = useGameStore((state) => state.isAuthenticated);
   const setCurrentProject = useGameStore((state) => state.setCurrentProject);
+  const remixProject = useGameStore((state) => state.remixProject);
   const createNewProject = useGameStore((state) => state.createNewProject);
   const { navigateTo } = useGuardedNavigation();
   const [isSaving, setIsSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Open the project named by ?edit= (load for editing) or ?remix= (write-on-
+  // save clone) so My Projects / Explore links land on the right project
+  // instead of reusing whatever the store happens to hold.
+  const loadedParamRef = useRef<string | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const editId = params.get('edit');
+    const remixId = params.get('remix');
+    const paramKey = editId ? `edit:${editId}` : remixId ? `remix:${remixId}` : null;
+    if (!paramKey || loadedParamRef.current === paramKey) return;
+    loadedParamRef.current = paramKey;
+
+    const current = useGameStore.getState().currentProject;
+    if (editId && current?.id === editId) return;
+
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) setLoadError(null);
+    });
+    fetch(`/api/projects/${editId ?? remixId}`)
+      .then(async (response) => {
+        const result = await response.json().catch(() => null);
+        if (cancelled) return;
+        if (!response.ok || !result?.project) {
+          setLoadError(result?.error ?? 'This project could not be loaded.');
+          return;
+        }
+        const project = result.project as Project;
+        if (editId) {
+          setCurrentProject(project);
+        } else {
+          remixProject(project);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoadError('This project could not be loaded. Check your connection.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [setCurrentProject, remixProject]);
 
   const handleSave = async () => {
     const project = useGameStore.getState().currentProject;
@@ -118,6 +165,11 @@ export default function StudioChrome({ active }: StudioChromeProps) {
                 title="This project has unsaved changes"
               >
                 *
+              </span>
+            )}
+            {loadError && (
+              <span className="studio-load-error" title={loadError}>
+                ⚠ {loadError}
               </span>
             )}
           </span>

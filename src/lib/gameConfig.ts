@@ -23,8 +23,12 @@ const TILE_EMPTY = 0;
 const TILE_GROUND = 1;
 const TILE_SPIKE = 2;
 
-/** Display scale for sprites whose art is resolution x resolution pixels. */
-const ENTITY_DISPLAY_SCALE = 2;
+/**
+ * Display scale for sprites whose art is resolution x resolution pixels.
+ * 1:1 keeps art pixels aligned with world pixels (a 64px sprite spans four
+ * 16px tiles) so declared hitboxes land exactly where the pixel art is.
+ */
+export const ENTITY_DISPLAY_SCALE = 1;
 
 const ROLE_COLORS: Record<string, number> = {
   player_1: 0x3b82f6,
@@ -114,6 +118,7 @@ export function projectDataToGameConfig(projectData: ProjectData): GameConfig {
           y: y * tileSize + tileSize / 2,
           width: tileSize,
           height: tileSize,
+          texture: GROUND_TILE_TEXTURE,
           solid: true,
           hitbox: {
             shape: 'rectangle',
@@ -129,7 +134,7 @@ export function projectDataToGameConfig(projectData: ProjectData): GameConfig {
           role: 'hazard',
           x: x * tileSize + tileSize / 2,
           y: y * tileSize + tileSize / 2,
-          texture: undefined,
+          texture: SPIKE_TEXTURE,
           width: tileSize,
           height: tileSize,
           hitbox: {
@@ -264,6 +269,7 @@ export function projectDataToGameConfig(projectData: ProjectData): GameConfig {
       role: 'goal',
       x: goal.x * tileSize + tileSize / 2,
       y: goal.y * tileSize + tileSize / 2,
+      texture: GOAL_TEXTURE,
       width: tileSize,
       height: tileSize,
       hitbox: {
@@ -288,6 +294,7 @@ export function projectDataToGameConfig(projectData: ProjectData): GameConfig {
       role: 'goal',
       x: goalX * tileSize + tileSize / 2,
       y: goalY * tileSize + tileSize / 2,
+      texture: GOAL_TEXTURE,
       width: tileSize,
       height: tileSize,
       hitbox: {
@@ -316,6 +323,15 @@ export function projectDataToGameConfig(projectData: ProjectData): GameConfig {
     debug: false,
   };
 }
+
+/**
+ * Procedural texture keys for terrain and markers. The playtest scene
+ * generates these at runtime so placed tiles never fall back to the
+ * magenta "missing asset" checkerboard.
+ */
+export const GROUND_TILE_TEXTURE = '__ground_tile';
+export const SPIKE_TEXTURE = '__spike_tile';
+export const GOAL_TEXTURE = '__goal_marker';
 
 /** Colors used to tint fallback textures per role (kept in sync with the scene). */
 export const FALLBACK_ROLE_COLORS = ROLE_COLORS;

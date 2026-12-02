@@ -1946,6 +1946,17 @@
   cursor: help;
 }
 
+.studio-load-error {
+  color: #ef4444;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: help;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 24rem;
+}
+
 .studio-header-right {
   display: flex;
   align-items: center;

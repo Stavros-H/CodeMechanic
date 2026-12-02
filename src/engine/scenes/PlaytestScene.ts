@@ -14,7 +14,13 @@ import * as Phaser from 'phaser';
 import { PhaserGameManager } from '../PhaserGameManager';
 import type { PhaserSceneData } from '../PhaserGameManager';
 import type { GameConfig, EntityConfig, EntityRoleType as EntityRole } from '@/types';
-import { FALLBACK_ROLE_COLORS } from '@/lib/gameConfig';
+import {
+  ENTITY_DISPLAY_SCALE,
+  FALLBACK_ROLE_COLORS,
+  GROUND_TILE_TEXTURE,
+  SPIKE_TEXTURE,
+  GOAL_TEXTURE,
+} from '@/lib/gameConfig';
 
 // ============================================================================
 // Playtest Scene
@@ -99,6 +105,7 @@ export class PlaytestScene extends Phaser.Scene {
 
     this.gameManager.createFallbackTexture(this);
     this.createBulletTexture();
+    this.createTileTextures();
 
     // Get physics instance and ensure the world is running on scene reuse
     this.arcadePhysics = (this as unknown as {
@@ -225,17 +232,36 @@ export class PlaytestScene extends Phaser.Scene {
       if (entity.getData('textureKey') === textureKey) {
         entity.setTexture(textureKey);
         entity.clearTint();
+        this.applyDisplaySize(entity);
       }
     }
   }
 
+  /**
+   * Scale entities from their declared display size. The scale must be
+   * derived from the actual texture frame: Arcade bodies derive their size
+   * and offset from the game object scale, so a scale computed against the
+   * 16px fallback texture would inflate both the art and its hitbox once
+   * the real texture decodes.
+   */
   private applyEntityDisplay(
     entity: Phaser.GameObjects.Sprite,
     config: EntityConfig
   ): void {
     if (config.width && config.height) {
-      entity.setDisplaySize(config.width, config.height);
+      entity.setData('displayWidth', config.width);
+      entity.setData('displayHeight', config.height);
+      this.applyDisplaySize(entity);
     }
+  }
+
+  private applyDisplaySize(entity: Phaser.GameObjects.Sprite): void {
+    const displayWidth = entity.getData('displayWidth') as number | undefined;
+    const displayHeight = entity.getData('displayHeight') as number | undefined;
+    if (!displayWidth || !displayHeight) return;
+    const frameWidth = entity.frame?.width || entity.width || 16;
+    const frameHeight = entity.frame?.height || entity.height || 16;
+    entity.setScale(displayWidth / frameWidth, displayHeight / frameHeight);
   }
 
   private createBulletTexture(): void {
@@ -245,6 +271,80 @@ export class PlaytestScene extends Phaser.Scene {
     graphics.fillRect(0, 0, 12, 6);
     graphics.generateTexture('__bullet', 12, 6);
     graphics.destroy();
+  }
+
+  /**
+   * Procedural terrain and marker textures so map-painted tiles never show
+   * the magenta fallback checkerboard.
+   */
+  private createTileTextures(): void {
+    if (
+      this.textures.exists(GROUND_TILE_TEXTURE) &&
+      this.textures.exists(SPIKE_TEXTURE) &&
+      this.textures.exists(GOAL_TEXTURE)
+    ) {
+      return;
+    }
+
+    // Ground: packed soil with a grass cap.
+    if (!this.textures.exists(GROUND_TILE_TEXTURE)) {
+      const g = this.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x7a4f2a);
+      g.fillRect(0, 0, 16, 16);
+      g.fillStyle(0x5d3a1e);
+      for (let y = 6; y < 16; y += 5) {
+        for (let x = (y % 10 === 6 ? 2 : 6); x < 16; x += 8) {
+          g.fillRect(x, y, 2, 2);
+        }
+      }
+      g.fillStyle(0x4c9e3f);
+      g.fillRect(0, 0, 16, 4);
+      g.fillStyle(0x3b7d31);
+      g.fillRect(0, 4, 16, 2);
+      g.fillStyle(0x63b352);
+      g.fillRect(2, 0, 3, 2);
+      g.fillRect(9, 0, 3, 2);
+      g.generateTexture(GROUND_TILE_TEXTURE, 16, 16);
+      g.destroy();
+    }
+
+    // Spike: steel triangles on a dark base.
+    if (!this.textures.exists(SPIKE_TEXTURE)) {
+      const g = this.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0x3a3f46);
+      g.fillRect(0, 13, 16, 3);
+      g.fillStyle(0xc3cad3);
+      g.beginPath();
+      g.moveTo(1, 13);
+      g.lineTo(4.5, 3);
+      g.lineTo(8, 13);
+      g.closePath();
+      g.fillPath();
+      g.beginPath();
+      g.moveTo(8, 13);
+      g.lineTo(11.5, 3);
+      g.lineTo(15, 13);
+      g.closePath();
+      g.fillPath();
+      g.generateTexture(SPIKE_TEXTURE, 16, 16);
+      g.destroy();
+    }
+
+    // Goal: checkered finish flag on a pole.
+    if (!this.textures.exists(GOAL_TEXTURE)) {
+      const g = this.make.graphics({ x: 0, y: 0 });
+      g.fillStyle(0xd9dde2);
+      g.fillRect(2, 1, 2, 15);
+      g.fillStyle(0x22c55e);
+      g.fillRect(4, 1, 11, 8);
+      g.fillStyle(0xffffff);
+      g.fillRect(4, 1, 4, 4);
+      g.fillRect(8, 5, 4, 4);
+      g.fillRect(12, 1, 3, 2);
+      g.fillRect(12, 7, 3, 2);
+      g.generateTexture(GOAL_TEXTURE, 16, 16);
+      g.destroy();
+    }
   }
 
   /**
@@ -261,7 +361,11 @@ export class PlaytestScene extends Phaser.Scene {
         tileConfig.texture || this.gameManager.getFallbackTextureKey()
       );
       tile.setDisplaySize(tileConfig.width || 16, tileConfig.height || 16);
-      tile.setTint(FALLBACK_ROLE_COLORS.tile ?? 0x8a6b4d);
+      // Dedicated terrain textures render untinted; the tint is only for
+      // artless sprites sitting on the fallback checkerboard.
+      if (!tileConfig.texture) {
+        tile.setTint(FALLBACK_ROLE_COLORS.tile ?? 0x8a6b4d);
+      }
 
       // Enable physics for solid tiles
       if (tileConfig.solid) {
@@ -399,8 +503,8 @@ export class PlaytestScene extends Phaser.Scene {
             role: 'enemy',
             x: spawnX,
             y: 16,
-            width: template.resolution * 2,
-            height: template.resolution * 2,
+            width: template.resolution * ENTITY_DISPLAY_SCALE,
+            height: template.resolution * ENTITY_DISPLAY_SCALE,
             texture: this.getFirstFrameUrl(template) ? template.id : undefined,
             health: 100,
             ai: template.ai_config ?? undefined,

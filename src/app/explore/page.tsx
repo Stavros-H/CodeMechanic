@@ -200,7 +200,7 @@ export default function ExploreDirectory() {
                   </button>
                   <button
                     className="btn btn-small btn-outline"
-                    onClick={() => navigateTo(`/studio/art?remix=${project.id}`)}
+                    onClick={() => navigateTo(`/art?remix=${project.id}`)}
                   >
                     Remix
                   </button>
