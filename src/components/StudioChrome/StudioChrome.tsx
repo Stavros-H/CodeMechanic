@@ -50,6 +50,7 @@ export default function StudioChrome({ active }: StudioChromeProps) {
   const { navigateTo } = useGuardedNavigation();
   const [isSaving, setIsSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Open the project named by ?edit= (load for editing) or ?remix= (write-on-
   // save clone) so My Projects / Explore links land on the right project
@@ -99,6 +100,7 @@ export default function StudioChrome({ active }: StudioChromeProps) {
     const project = useGameStore.getState().currentProject;
     if (!project) return;
     setIsSaving(true);
+    setSaveError(null);
     try {
       const response = await fetch('/api/projects', {
         method: 'POST',
@@ -107,14 +109,17 @@ export default function StudioChrome({ active }: StudioChromeProps) {
       });
       const result = await response.json().catch(() => null);
       if (!response.ok) {
-        console.error(result?.error ?? 'The project could not be saved.');
+        const message = result?.error ?? 'The project could not be saved.';
+        console.error(message);
+        setSaveError(message);
         return;
       }
       setCurrentProject(result.project);
     } catch {
-      console.error(
-        'The project could not be saved. Check your connection and try again.'
-      );
+      const message =
+        'The project could not be saved. Check your connection and try again.';
+      console.error(message);
+      setSaveError(message);
     } finally {
       setIsSaving(false);
     }
@@ -170,6 +175,11 @@ export default function StudioChrome({ active }: StudioChromeProps) {
             {loadError && (
               <span className="studio-load-error" title={loadError}>
                 ⚠ {loadError}
+              </span>
+            )}
+            {saveError && (
+              <span className="studio-load-error" title={saveError}>
+                ⚠ {saveError}
               </span>
             )}
           </span>
