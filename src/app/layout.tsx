@@ -77,6 +77,9 @@ export default function RootLayout({
   return (
     <ClerkProvider
       publishableKey={process.env.CLERK_PUBLISHABLE_KEY}
+      proxyUrl={
+        process.env.NODE_ENV === "production" ? "/api/__clerk" : undefined
+      }
       appearance={clerkAppearance}
       signInUrl="/sign-in"
       signUpUrl="/sign-up"
