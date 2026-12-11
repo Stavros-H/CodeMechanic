@@ -2,9 +2,10 @@
 
 import { useState, type ReactNode, type MouseEvent } from 'react';
 import { Navbar, SaveModal } from '@/components';
-import { ClerkProfileSync } from '@/components/Auth/ClerkProfileSync';
+import { IdentityProfileSync } from '@/components/Auth/IdentityProfileSync';
 import { useGameStore } from '@/store/useGameStore';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
+import { fetchWithAuth } from '@/lib/apiClient';
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const { continueNavigation, handleNavigationClick } = useUnsavedChangesGuard();
@@ -21,7 +22,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
     if (state.currentProject && state.isAuthenticated) {
       try {
-        const response = await fetch('/api/projects', {
+        const response = await fetchWithAuth('/api/projects', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(state.currentProject),
@@ -54,7 +55,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     <div onClickCapture={(event: MouseEvent<HTMLDivElement>) => handleNavigationClick(event)}>
       <Navbar />
       <main>{children}</main>
-      <ClerkProfileSync />
+      <IdentityProfileSync />
       {isSaveModalOpen && (
         <SaveModal
           onSave={handleSaveAndContinue}

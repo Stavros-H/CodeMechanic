@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { useAuth, useClerk, useUser } from '@clerk/nextjs';
+import { useNetlifyIdentity } from '@/components/Auth/NetlifyIdentityProvider';
 import { useGameStore } from '@/store/useGameStore';
 import { createDefaultProject } from '@/lib/defaultProject';
 
@@ -37,17 +37,16 @@ const NAV_LINKS: NavLink[] = [
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { isLoaded, isSignedIn } = useAuth();
-  const { user } = useUser();
-  const { signOut } = useClerk();
+  const { isLoaded, isSignedIn, userId, user, signOut } = useNetlifyIdentity();
   const { createNewProject, setActiveTab } = useGameStore();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
-  const profileImage = user?.imageUrl ?? null;
+  const email = user?.email ?? '';
+  const profileImage = user?.user_metadata?.avatar_url ?? null;
   const displayName =
-    user?.username ||
-    user?.fullName ||
-    user?.primaryEmailAddress?.emailAddress ||
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    email ||
     'Account';
 
   // Handle scroll effect
@@ -60,11 +59,11 @@ export function Navbar() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const handleLogout = () => signOut({ redirectUrl: '/' });
+  const handleLogout = () => signOut(() => router.push('/'));
 
   // Handle create new project
   const handleCreateNewProject = () => {
-    createNewProject(createDefaultProject(user?.id || null));
+    createNewProject(createDefaultProject(userId));
     setActiveTab('art');
     router.push('/art');
   };
@@ -117,8 +116,8 @@ export function Navbar() {
             {isAccountMenuOpen && (
               <div className="account-menu">
                 <span className="account-menu-name">{displayName}</span>
-                {user?.primaryEmailAddress?.emailAddress && (
-                  <span className="account-menu-email">{user.primaryEmailAddress.emailAddress}</span>
+                {email && (
+                  <span className="account-menu-email">{email}</span>
                 )}
                 <button className="btn btn-small btn-outline" onClick={handleLogout}>
                   Sign Out

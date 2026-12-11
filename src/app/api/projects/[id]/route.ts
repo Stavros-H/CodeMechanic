@@ -1,4 +1,4 @@
-import { auth } from "@clerk/nextjs/server";
+import { getIdentityUser } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { getDatabasePool } from "@/lib/db";
 
@@ -13,7 +13,7 @@ const projectFields = `
 // GET /api/projects/[id] — fetch one project to run in the playtest arena.
 // Visible to its owner, and to everyone when published.
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
@@ -24,8 +24,7 @@ export async function GET(
 
   let userId: string | null = null;
   try {
-    const authState = await auth();
-    userId = authState.userId ?? null;
+    userId = (await getIdentityUser(request))?.id ?? null;
   } catch {
     userId = null;
   }

@@ -1,9 +1,9 @@
-import { auth } from "@clerk/nextjs/server";
+import { getIdentityUser } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Genre, ProjectDataSchema } from "@/schemas/projectSchemas";
 import { getDatabasePool } from "@/lib/db";
-import { syncClerkProfile } from "@/lib/syncClerkProfile";
+import { syncProfile } from "@/lib/syncProfile";
 
 export const runtime = "nodejs";
 
@@ -25,14 +25,15 @@ const projectFields = `
   like_count, thumbnail_url, project_data, created_at, updated_at
 `;
 
-export async function GET() {
-  const { userId } = await auth();
-  if (!userId) {
+export async function GET(request: Request) {
+  const identityUser = await getIdentityUser(request);
+  if (!identityUser) {
     return NextResponse.json({ error: "Sign in is required." }, { status: 401 });
   }
+  const userId = identityUser.id;
 
   try {
-    await syncClerkProfile(userId);
+    await syncProfile(identityUser);
     const result = await getDatabasePool().query(
       `SELECT ${projectFields}
        FROM projects
@@ -51,10 +52,11 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const { userId } = await auth();
-  if (!userId) {
+  const identityUser = await getIdentityUser(request);
+  if (!identityUser) {
     return NextResponse.json({ error: "Sign in is required." }, { status: 401 });
   }
+  const userId: string = identityUser.id;
 
   const requestBody = await request.text();
   if (Buffer.byteLength(requestBody, "utf8") > 2 * 1024 * 1024) {
@@ -80,7 +82,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await syncClerkProfile(userId);
+    await syncProfile(identityUser);
     const project = parsed.data;
     const result = await getDatabasePool().query(
       `INSERT INTO projects (

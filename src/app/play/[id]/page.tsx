@@ -14,6 +14,7 @@ import { useGameStore } from '@/store/useGameStore';
 import { useGuardedNavigation } from '@/hooks/useUnsavedChangesGuard';
 import { GameCanvas } from '@/components/GameCanvas';
 import { projectDataToGameConfig } from '@/lib/gameConfig';
+import { fetchWithAuth } from '@/lib/apiClient';
 import type { Project } from '@/schemas/projectSchemas';
 import type { PhaserGameManager } from '@/engine';
 
@@ -86,7 +87,7 @@ export default function PlaytestArena() {
       };
     }
 
-    fetch(`/api/projects/${projectId}`)
+    fetchWithAuth(`/api/projects/${projectId}`)
       .then(async (response) => {
         const result = await response.json().catch(() => null);
         if (cancelled) return;

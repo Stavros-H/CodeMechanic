@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useAuth } from '@clerk/nextjs';
+import { useNetlifyIdentity } from '@/components/Auth/NetlifyIdentityProvider';
 import { useGameStore } from '@/store/useGameStore';
 import { useGuardedNavigation } from '@/hooks/useUnsavedChangesGuard';
+import { fetchWithAuth } from '@/lib/apiClient';
 import type { Project } from '@/schemas/projectSchemas';
 
 // ============================================================================
@@ -14,7 +15,7 @@ import type { Project } from '@/schemas/projectSchemas';
 export default function MyProjects() {
   const { navigateTo } = useGuardedNavigation();
   const { setActiveTab } = useGameStore();
-  const { isLoaded, isSignedIn, userId } = useAuth();
+  const { isLoaded, isSignedIn, userId } = useNetlifyIdentity();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loadedRequest, setLoadedRequest] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -30,7 +31,7 @@ export default function MyProjects() {
 
     let isCurrent = true;
 
-    fetch('/api/projects')
+    fetchWithAuth('/api/projects')
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error ?? 'Could not load projects.');

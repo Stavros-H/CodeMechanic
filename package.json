@@ -12,8 +12,8 @@
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
-    "@clerk/nextjs": "^7.9.25",
     "@types/pg": "^8.23.1",
+    "netlify-identity-widget": "^2.0.4",
     "next": "^16.4.5",
     "pg": "^8.23.1",
     "phaser": "^3.80.1",
@@ -24,6 +24,7 @@
     "zustand": "^4.5.0"
   },
   "devDependencies": {
+    "@types/netlify-identity-widget": "^1.9.7",
     "@types/node": "^20.11.0",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",

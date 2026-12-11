@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/store/useGameStore';
 import { useGuardedNavigation } from '@/hooks/useUnsavedChangesGuard';
 import { createDefaultProject } from '@/lib/defaultProject';
+import { fetchWithAuth } from '@/lib/apiClient';
 import type { Project } from '@/schemas/projectSchemas';
 
 // ----------------------------------------------------------------------------
@@ -102,7 +103,7 @@ export default function StudioChrome({ active }: StudioChromeProps) {
     setIsSaving(true);
     setSaveError(null);
     try {
-      const response = await fetch('/api/projects', {
+      const response = await fetchWithAuth('/api/projects', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(project),
