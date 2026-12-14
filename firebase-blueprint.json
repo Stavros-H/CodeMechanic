@@ -1,0 +1,157 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Profile",
+      "description": "Public creator profile linked to a Firebase Auth user",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "description": "Display username for the creator",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "avatar_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Optional profile avatar URL",
+          "maxLength": 500
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated"
+        }
+      },
+      "required": ["id", "username", "created_at", "updated_at"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Saved 2D game project containing sprites, level data, mechanics, and economy config",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "UUID document identifier",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Project title",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "description": "Project description",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "genre": {
+          "type": "string",
+          "description": "Game genre",
+          "enum": [
+            "Platformer",
+            "Shooter",
+            "DungeonCrawler",
+            "Brawler",
+            "TowerDefense",
+            "Idle",
+            "Stealth",
+            "BossRush"
+          ]
+        },
+        "author_id": {
+          "type": "string",
+          "description": "Firebase Auth UID of the project owner",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "is_published": {
+          "type": "boolean",
+          "description": "Whether the project is publicly playable"
+        },
+        "is_template": {
+          "type": "boolean",
+          "description": "Whether the project is an official template (locked false for user writes)"
+        },
+        "remixed_from_id": {
+          "type": "string",
+          "description": "Optional source project ID if remixed",
+          "maxLength": 128
+        },
+        "play_count": {
+          "type": "integer",
+          "description": "Play count initialized to 0"
+        },
+        "like_count": {
+          "type": "integer",
+          "description": "Like count initialized to 0"
+        },
+        "thumbnail_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Optional project thumbnail URL",
+          "maxLength": 500
+        },
+        "project_data": {
+          "type": "object",
+          "description": "Structured game definition map (sprites, level_data, mechanics_config, economy_config, audio_config, version)"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the project was created"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the project was last updated"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "genre",
+        "author_id",
+        "is_published",
+        "is_template",
+        "play_count",
+        "like_count",
+        "project_data",
+        "created_at",
+        "updated_at"
+      ]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": {
+        "$ref": "#/entities/Profile"
+      },
+      "description": "Creator profiles keyed by Firebase Auth UID"
+    },
+    "/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/Project"
+      },
+      "description": "User-created game projects and published playable games"
+    }
+  }
+}

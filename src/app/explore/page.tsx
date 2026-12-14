@@ -4,6 +4,81 @@ import { useState, useEffect } from 'react';
 import { useGameStore } from '@/store/useGameStore';
 import { GameGenre } from '@/types';
 import { useGuardedNavigation } from '@/hooks/useUnsavedChangesGuard';
+import { getPublishedProjects } from '@/lib/firebaseProjects';
+
+type ExploreCard = {
+  id: string;
+  title: string;
+  genre: GameGenre;
+  author: string;
+  plays: number;
+  likes: number;
+  thumbnail: string;
+  isTemplate: boolean;
+};
+
+const SAMPLE_PROJECTS: ExploreCard[] = [
+  {
+    id: '1',
+    title: 'Cyberpunk Platformer',
+    genre: 'Platformer',
+    author: 'CodeMechanic Team',
+    plays: 1500,
+    likes: 800,
+    thumbnail: '/placeholder.svg',
+    isTemplate: true,
+  },
+  {
+    id: '2',
+    title: 'Neon Vector Shooter',
+    genre: 'Shooter',
+    author: 'CodeMechanic Team',
+    plays: 1200,
+    likes: 650,
+    thumbnail: '/placeholder.svg',
+    isTemplate: true,
+  },
+  {
+    id: '3',
+    title: 'Roguelike Dungeon',
+    genre: 'DungeonCrawler',
+    author: 'CodeMechanic Team',
+    plays: 900,
+    likes: 450,
+    thumbnail: '/placeholder.svg',
+    isTemplate: true,
+  },
+  {
+    id: '4',
+    title: 'Community Platformer',
+    genre: 'Platformer',
+    author: 'User123',
+    plays: 500,
+    likes: 200,
+    thumbnail: '/placeholder.svg',
+    isTemplate: false,
+  },
+  {
+    id: '5',
+    title: 'Space Adventure',
+    genre: 'Shooter',
+    author: 'CreativeDev',
+    plays: 300,
+    likes: 150,
+    thumbnail: '/placeholder.svg',
+    isTemplate: false,
+  },
+  {
+    id: '6',
+    title: 'Tower Defense',
+    genre: 'TowerDefense',
+    author: 'StrategyMaster',
+    plays: 200,
+    likes: 100,
+    thumbnail: '/placeholder.svg',
+    isTemplate: false,
+  },
+];
 
 // ============================================================================
 // View 2: Genre & Template Directory
@@ -12,75 +87,37 @@ import { useGuardedNavigation } from '@/hooks/useUnsavedChangesGuard';
 export default function ExploreDirectory() {
   const { navigateTo } = useGuardedNavigation();
   const { setActiveTab } = useGameStore();
+  const [projects, setProjects] = useState<ExploreCard[]>(SAMPLE_PROJECTS);
 
   // Set active tab on mount
   useEffect(() => {
     setActiveTab('explore');
   }, [setActiveTab]);
 
-  // Sample projects data
-  const projects = [
-    {
-      id: '1',
-      title: 'Cyberpunk Platformer',
-      genre: 'Platformer' as GameGenre,
-      author: 'CodeMechanic Team',
-      plays: 1500,
-      likes: 800,
-      thumbnail: '/placeholder.svg',
-      isTemplate: true,
-    },
-    {
-      id: '2',
-      title: 'Neon Vector Shooter',
-      genre: 'Shooter' as GameGenre,
-      author: 'CodeMechanic Team',
-      plays: 1200,
-      likes: 650,
-      thumbnail: '/placeholder.svg',
-      isTemplate: true,
-    },
-    {
-      id: '3',
-      title: 'Roguelike Dungeon',
-      genre: 'DungeonCrawler' as GameGenre,
-      author: 'CodeMechanic Team',
-      plays: 900,
-      likes: 450,
-      thumbnail: '/placeholder.svg',
-      isTemplate: true,
-    },
-    {
-      id: '4',
-      title: 'Community Platformer',
-      genre: 'Platformer' as GameGenre,
-      author: 'User123',
-      plays: 500,
-      likes: 200,
-      thumbnail: '/placeholder.svg',
-      isTemplate: false,
-    },
-    {
-      id: '5',
-      title: 'Space Adventure',
-      genre: 'Shooter' as GameGenre,
-      author: 'CreativeDev',
-      plays: 300,
-      likes: 150,
-      thumbnail: '/placeholder.svg',
-      isTemplate: false,
-    },
-    {
-      id: '6',
-      title: 'Tower Defense',
-      genre: 'TowerDefense' as GameGenre,
-      author: 'StrategyMaster',
-      plays: 200,
-      likes: 100,
-      thumbnail: '/placeholder.svg',
-      isTemplate: false,
-    },
-  ];
+  useEffect(() => {
+    let cancelled = false;
+    getPublishedProjects()
+      .then((published) => {
+        if (cancelled || published.length === 0) return;
+        const mapped: ExploreCard[] = published.map((p) => ({
+          id: p.id,
+          title: p.title,
+          genre: p.genre as GameGenre,
+          author: p.author_id ? 'Community Creator' : 'CodeMechanic',
+          plays: p.play_count,
+          likes: p.like_count,
+          thumbnail: p.thumbnail_url || '/placeholder.svg',
+          isTemplate: p.is_template,
+        }));
+        setProjects([...mapped, ...SAMPLE_PROJECTS]);
+      })
+      .catch((err) => {
+        console.warn('Could not load published community projects:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Genre filters
   const genres: GameGenre[] = [

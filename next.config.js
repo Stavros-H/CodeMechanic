@@ -1,7 +1,15 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: 'standalone',
   reactStrictMode: true,
-  allowedDevOrigins: ['*.replit.dev', '*.reed.replit.dev', '127.0.0.1'],
+  allowedDevOrigins: [
+    '**.run.app',
+    '**.aistudio.google.com',
+    'aistudio.google.com',
+    '**.usercontent.goog',
+    '127.0.0.1',
+    'localhost',
+  ],
   devIndicators: false,
   // Enable WebGL and audio context for Phaser
   experimental: {

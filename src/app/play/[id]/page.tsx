@@ -13,7 +13,9 @@ import { useParams } from 'next/navigation';
 import { useGameStore } from '@/store/useGameStore';
 import { useGuardedNavigation } from '@/hooks/useUnsavedChangesGuard';
 import { GameCanvas } from '@/components/GameCanvas';
+import { useFirebaseAuth } from '@/components/Auth/FirebaseAuthContext';
 import { projectDataToGameConfig } from '@/lib/gameConfig';
+import { getProjectById } from '@/lib/firebaseProjects';
 import type { Project } from '@/schemas/projectSchemas';
 import type { PhaserGameManager } from '@/engine';
 
@@ -34,6 +36,7 @@ const STATS_POLL_MS = 500;
 export default function PlaytestArena() {
   const params = useParams();
   const projectId = (params?.id as string | undefined) ?? '';
+  const { isLoaded: isAuthLoaded } = useFirebaseAuth();
   const { navigateTo } = useGuardedNavigation();
   const { setActiveTab } = useGameStore();
 
@@ -55,14 +58,12 @@ export default function PlaytestArena() {
 
   // ------------------------------------------------------------------------
   // Project loading: store first (covers the studio "Playtest" flow and guest
-  // drafts), then the API for projects picked from Explore / My Projects.
+  // drafts), then Firestore for projects picked from Explore / My Projects.
   // ------------------------------------------------------------------------
 
   useEffect(() => {
     if (!projectId) return;
     let cancelled = false;
-    // Defer state updates to a microtask so they don't run synchronously
-    // within the effect (avoids cascading renders).
     const apply = (update: () => void) => {
       Promise.resolve().then(() => {
         if (!cancelled) update();
@@ -86,17 +87,22 @@ export default function PlaytestArena() {
       };
     }
 
-    fetch(`/api/projects/${projectId}`)
-      .then(async (response) => {
-        const result = await response.json().catch(() => null);
+    if (!isAuthLoaded) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    getProjectById(projectId)
+      .then((loaded) => {
         if (cancelled) return;
-        if (!response.ok) {
-          setLoadError(result?.error ?? 'This project could not be loaded.');
+        if (!loaded) {
+          setLoadError('This project could not be loaded.');
           setGameStatus('error');
           setIsLoading(false);
           return;
         }
-        setProject(result.project as Project);
+        setProject(loaded);
         setGameStatus('playing');
         setIsLoading(false);
       })
@@ -110,7 +116,7 @@ export default function PlaytestArena() {
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, isAuthLoaded]);
 
   // ------------------------------------------------------------------------
   // Engine <-> React wiring

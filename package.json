@@ -4,16 +4,18 @@
   "description": "Zero-setup, multi-genre 2D game creation sandbox",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname 0.0.0.0 --port 5000",
+    "dev": "next dev -p 3000 -H 0.0.0.0",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "eslint src",
     "type-check": "tsc --noEmit",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.9.25",
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@types/pg": "^8.23.1",
+    "firebase": "^13.5.0",
     "next": "^16.4.5",
     "pg": "^8.23.1",
     "phaser": "^3.80.1",

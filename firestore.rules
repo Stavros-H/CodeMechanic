@@ -1,0 +1,216 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // ------------------------------------------------------------------------
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // ------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // ------------------------------------------------------------------------
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll(['id', 'username', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly(['id', 'username', 'avatar_url', 'created_at', 'updated_at']) &&
+        data.id is string && data.id == userId && isValidId(data.id) &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 50 &&
+        (!('avatar_url' in data) || data.avatar_url == null || (data.avatar_url is string && data.avatar_url.size() <= 500)) &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidGenre(genre) {
+      return genre is string &&
+        genre.size() >= 1 &&
+        genre.size() <= 32 &&
+        genre in [
+          'Platformer',
+          'Shooter',
+          'DungeonCrawler',
+          'Brawler',
+          'TowerDefense',
+          'Idle',
+          'Stealth',
+          'BossRush'
+        ];
+    }
+
+    function isValidProjectData(pd) {
+      return pd is map &&
+        pd.keys().hasAll(['sprites', 'level_data', 'mechanics_config', 'version']) &&
+        pd.keys().hasOnly(['sprites', 'level_data', 'mechanics_config', 'economy_config', 'audio_config', 'version']) &&
+        pd.sprites is list &&
+        pd.sprites.size() <= 100 &&
+        (pd.sprites.size() == 0 || pd.sprites[0] is map) &&
+        pd.level_data is map &&
+        pd.mechanics_config is map &&
+        (!('economy_config' in pd) || pd.economy_config is map) &&
+        (!('audio_config' in pd) || pd.audio_config is map) &&
+        pd.version is string &&
+        pd.version.size() >= 1 &&
+        pd.version.size() <= 20;
+    }
+
+    function isValidProject(data, projectId) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'description',
+          'genre',
+          'author_id',
+          'is_published',
+          'is_template',
+          'play_count',
+          'like_count',
+          'project_data',
+          'created_at',
+          'updated_at'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'title',
+          'description',
+          'genre',
+          'author_id',
+          'is_published',
+          'is_template',
+          'remixed_from_id',
+          'play_count',
+          'like_count',
+          'thumbnail_url',
+          'project_data',
+          'created_at',
+          'updated_at'
+        ]) &&
+        data.id is string && data.id == projectId && isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.description is string && data.description.size() <= 500 &&
+        isValidGenre(data.genre) &&
+        data.author_id is string && isValidId(data.author_id) &&
+        data.is_published is bool &&
+        data.is_template is bool &&
+        (!('remixed_from_id' in data) || data.remixed_from_id == null || isValidId(data.remixed_from_id)) &&
+        data.play_count is int && data.play_count >= 0 &&
+        data.like_count is int && data.like_count >= 0 &&
+        (!('thumbnail_url' in data) || data.thumbnail_url == null || (data.thumbnail_url is string && data.thumbnail_url.size() <= 500)) &&
+        isValidProjectData(data.project_data) &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp;
+    }
+
+    // ------------------------------------------------------------------------
+    // Collection Rules: /profiles/{userId}
+    // ------------------------------------------------------------------------
+
+    match /profiles/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidProfile(incoming(), userId) &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidProfile(incoming(), userId) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['username', 'avatar_url', 'updated_at']);
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------------
+    // Collection Rules: /projects/{projectId}
+    // ------------------------------------------------------------------------
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (
+        resource == null ||
+        existing().is_published == true ||
+        (isSignedIn() && existing().author_id == request.auth.uid)
+      );
+
+      allow list: if existing().is_published == true ||
+        (isSignedIn() && existing().author_id == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(projectId) &&
+        isValidProject(incoming(), projectId) &&
+        incoming().author_id == request.auth.uid &&
+        incoming().is_template == false &&
+        incoming().play_count == 0 &&
+        incoming().like_count == 0 &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(projectId) &&
+        isValidProject(incoming(), projectId) &&
+        existing().author_id == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().author_id == existing().author_id &&
+        incoming().is_template == existing().is_template &&
+        incoming().play_count == existing().play_count &&
+        incoming().like_count == existing().like_count &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time && (
+          // Action: Owner edits project content/metadata
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'description',
+            'genre',
+            'is_published',
+            'remixed_from_id',
+            'thumbnail_url',
+            'project_data',
+            'updated_at'
+          ]) ||
+          // Action: Owner toggles publish visibility
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'is_published',
+            'updated_at'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(projectId) &&
+        existing().author_id == request.auth.uid;
+    }
+  }
+}

@@ -1,21 +1,16 @@
 'use client';
 
-// ============================================================================
-// Studio Chrome — shared header + tab row for the three studio views
-// (Pixel & Hitbox Studio, Mechanics & AI Rules, Level & Wave Painter)
-// ============================================================================
-
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/store/useGameStore';
+import { useFirebaseAuth } from '@/components/Auth/FirebaseAuthContext';
 import { useGuardedNavigation } from '@/hooks/useUnsavedChangesGuard';
 import { createDefaultProject } from '@/lib/defaultProject';
-import type { Project } from '@/schemas/projectSchemas';
-
-// ----------------------------------------------------------------------------
-// Types
-// ----------------------------------------------------------------------------
+import {
+  getProjectById,
+  saveProjectToFirestore,
+} from '@/lib/firebaseProjects';
 
 export type StudioTabId = 'art' | 'rules' | 'level';
 
@@ -35,15 +30,11 @@ const STUDIO_TABS: StudioTab[] = [
   { id: 'level', href: '/level', label: 'Level & Wave Painter' },
 ];
 
-// ----------------------------------------------------------------------------
-// Component
-// ----------------------------------------------------------------------------
-
 export default function StudioChrome({ active }: StudioChromeProps) {
   const router = useRouter();
+  const { isLoaded, isSignedIn, userId } = useFirebaseAuth();
   const currentProject = useGameStore((state) => state.currentProject);
   const isDirty = useGameStore((state) => state.isDirty);
-  const isAuthenticated = useGameStore((state) => state.isAuthenticated);
   const setCurrentProject = useGameStore((state) => state.setCurrentProject);
   const remixProject = useGameStore((state) => state.remixProject);
   const createNewProject = useGameStore((state) => state.createNewProject);
@@ -52,34 +43,38 @@ export default function StudioChrome({ active }: StudioChromeProps) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Open the project named by ?edit= (load for editing) or ?remix= (write-on-
-  // save clone) so My Projects / Explore links land on the right project
-  // instead of reusing whatever the store happens to hold.
   const loadedParamRef = useRef<string | null>(null);
   useEffect(() => {
+    if (!isLoaded) return;
     const params = new URLSearchParams(window.location.search);
     const editId = params.get('edit');
     const remixId = params.get('remix');
-    const paramKey = editId ? `edit:${editId}` : remixId ? `remix:${remixId}` : null;
+    const paramKey = editId
+      ? `edit:${editId}`
+      : remixId
+        ? `remix:${remixId}`
+        : null;
     if (!paramKey || loadedParamRef.current === paramKey) return;
     loadedParamRef.current = paramKey;
 
     const current = useGameStore.getState().currentProject;
     if (editId && current?.id === editId) return;
 
+    const targetId = editId ?? remixId;
+    if (!targetId) return;
+
     let cancelled = false;
     Promise.resolve().then(() => {
       if (!cancelled) setLoadError(null);
     });
-    fetch(`/api/projects/${editId ?? remixId}`)
-      .then(async (response) => {
-        const result = await response.json().catch(() => null);
+
+    getProjectById(targetId)
+      .then((project) => {
         if (cancelled) return;
-        if (!response.ok || !result?.project) {
-          setLoadError(result?.error ?? 'This project could not be loaded.');
+        if (!project) {
+          setLoadError('This project could not be loaded.');
           return;
         }
-        const project = result.project as Project;
         if (editId) {
           setCurrentProject(project);
         } else {
@@ -91,33 +86,25 @@ export default function StudioChrome({ active }: StudioChromeProps) {
           setLoadError('This project could not be loaded. Check your connection.');
         }
       });
+
     return () => {
       cancelled = true;
     };
-  }, [setCurrentProject, remixProject]);
+  }, [isLoaded, setCurrentProject, remixProject]);
 
   const handleSave = async () => {
     const project = useGameStore.getState().currentProject;
-    if (!project) return;
+    if (!project || !userId) return;
     setIsSaving(true);
     setSaveError(null);
     try {
-      const response = await fetch('/api/projects', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(project),
-      });
-      const result = await response.json().catch(() => null);
-      if (!response.ok) {
-        const message = result?.error ?? 'The project could not be saved.';
-        console.error(message);
-        setSaveError(message);
-        return;
-      }
-      setCurrentProject(result.project);
-    } catch {
+      const saved = await saveProjectToFirestore(project, userId);
+      setCurrentProject(saved);
+    } catch (err) {
       const message =
-        'The project could not be saved. Check your connection and try again.';
+        err instanceof Error
+          ? err.message
+          : 'The project could not be saved. Check your connection and try again.';
       console.error(message);
       setSaveError(message);
     } finally {
@@ -132,10 +119,9 @@ export default function StudioChrome({ active }: StudioChromeProps) {
       project = useGameStore.getState().currentProject;
     } else if (
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        project.id
+        project.id,
       )
     ) {
-      // Repair drafts already held in memory from before local UUIDs existed.
       project = {
         ...project,
         id: crypto.randomUUID(),
@@ -150,7 +136,6 @@ export default function StudioChrome({ active }: StudioChromeProps) {
       useGameStore.setState({ currentProject: project });
     }
     if (project?.id) {
-      // Playtesting must preserve an unsaved guest draft; it is not a discard.
       router.push(`/play/${project.id}`);
     }
   };
@@ -185,7 +170,7 @@ export default function StudioChrome({ active }: StudioChromeProps) {
           </span>
         </div>
         <div className="studio-header-right">
-          {isAuthenticated ? (
+          {isSignedIn ? (
             <button
               className="btn btn-small btn-primary"
               onClick={handleSave}
@@ -216,7 +201,7 @@ export default function StudioChrome({ active }: StudioChromeProps) {
             <Link key={tab.id} className="studio-tab" href={tab.href}>
               {tab.label}
             </Link>
-          )
+          ),
         )}
       </nav>
     </>

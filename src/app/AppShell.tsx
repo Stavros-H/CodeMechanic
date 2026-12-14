@@ -2,12 +2,15 @@
 
 import { useState, type ReactNode, type MouseEvent } from 'react';
 import { Navbar, SaveModal } from '@/components';
-import { ClerkProfileSync } from '@/components/Auth/ClerkProfileSync';
+import { useFirebaseAuth } from '@/components/Auth/FirebaseAuthContext';
+import { FirebaseErrorBoundary } from '@/components/Auth/FirebaseErrorBoundary';
 import { useGameStore } from '@/store/useGameStore';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
+import { saveProjectToFirestore } from '@/lib/firebaseProjects';
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const { continueNavigation, handleNavigationClick } = useUnsavedChangesGuard();
+  const { userId, isSignedIn } = useFirebaseAuth();
   const {
     isSaveModalOpen,
     setIsSaveModalOpen,
@@ -19,21 +22,16 @@ export default function AppShell({ children }: { children: ReactNode }) {
     setSaveError(null);
     const state = useGameStore.getState();
 
-    if (state.currentProject && state.isAuthenticated) {
+    if (state.currentProject && isSignedIn && userId) {
       try {
-        const response = await fetch('/api/projects', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(state.currentProject),
-        });
-        const result = await response.json().catch(() => null);
-        if (!response.ok) {
-          setSaveError(result?.error ?? 'The project could not be saved.');
-          return;
-        }
-        useGameStore.getState().setCurrentProject(result.project);
-      } catch {
-        setSaveError('The project could not be saved. Check your connection and try again.');
+        const saved = await saveProjectToFirestore(state.currentProject, userId);
+        useGameStore.getState().setCurrentProject(saved);
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'The project could not be saved.';
+        setSaveError(message);
         return;
       }
     } else {
@@ -51,10 +49,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div onClickCapture={(event: MouseEvent<HTMLDivElement>) => handleNavigationClick(event)}>
+    <div
+      onClickCapture={(event: MouseEvent<HTMLDivElement>) =>
+        handleNavigationClick(event)
+      }
+    >
       <Navbar />
-      <main>{children}</main>
-      <ClerkProfileSync />
+      <main>
+        <FirebaseErrorBoundary>{children}</FirebaseErrorBoundary>
+      </main>
       {isSaveModalOpen && (
         <SaveModal
           onSave={handleSaveAndContinue}
